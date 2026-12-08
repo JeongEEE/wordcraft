@@ -232,5 +232,11 @@ ditto -c -k --norsrc --noextattr --keepParent "$CLI_DIR" "$CLI_ZIP"
 if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
 
 "$WORK/bin/wordcraft-cli" --version
+
+# Word fork: the DMG carries the app now. The build copies left here would be registered by Spotlight and show up
+# as more "Word"s in Launchpad and Open With, so they go (unregistered first, as the record outlives the folder).
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for bundle in "$APP" "$STAGE/Word.app"; do "$LSREGISTER" -u "$bundle" 2>/dev/null || true; done
+rm -rf "$APP" "$STAGE"
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"
