@@ -16,13 +16,18 @@ pub(super) struct Response {
     pub modal: bool,
 }
 
+/// The legacy colours for the current light or dark look (upstream dropped `Tokens::get` with #8046; the cards keep it).
+fn tokens(ctx: &egui::Context) -> Tokens {
+    if ctx.global_style().visuals.dark_mode { Tokens::dark() } else { Tokens::light() }
+}
+
 fn card_frame(ctx: &egui::Context) -> egui::Frame {
-    let t = Tokens::get(ctx);
+    let t = tokens(ctx);
     egui::Frame::popup(&ctx.global_style()).fill(t.panel).stroke(Stroke::new(1.0, t.border)).corner_radius(12).inner_margin(16)
 }
 
 fn badge(ui: &mut egui::Ui, size: f32) {
-    let t = Tokens::get(ui.ctx());
+    let t = tokens(ui.ctx());
     let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     ui.painter().rect_filled(rect, 10.0, t.checked);
     let r = rect.shrink(size * 0.25);
@@ -37,7 +42,7 @@ fn root<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 }
 
 fn progress(ui: &mut egui::Ui, phase: &Phase) {
-    let t = Tokens::get(ui.ctx());
+    let t = tokens(ui.ctx());
     let (title, fraction, subtitle) = match phase {
         Phase::Checking => (tl!("Checking for updates"), None, tl!("Looking for a new version").to_string()),
         Phase::Downloading { reconnecting: true, .. } => (tl!("Downloading the update"), None, tl!("Trying to connect again").to_string()),
@@ -83,7 +88,7 @@ fn corner(rt: &mut Runtime, ctx: &egui::Context) {
             card_frame(ctx).show(ui, |ui| {
                 root(ui, |ui| {
                     if ready {
-                        let t = Tokens::get(ctx);
+                        let t = tokens(ctx);
                         ui.horizontal(|ui| {
                             badge(ui, 28.0);
                             if ui.button(RichText::new(tl!("Update ready")).color(t.text)).on_hover_text(tl!("Open the restart options")).clicked() {
@@ -122,7 +127,7 @@ fn completed(rt: &mut Runtime, ctx: &egui::Context) {
                 root(ui, |ui| {
                     ui.horizontal(|ui| {
                         badge(ui, 28.0);
-                        ui.label(RichText::new(text).color(Tokens::get(ctx).text));
+                        ui.label(RichText::new(text).color(tokens(ctx).text));
                     });
                 })
             });
@@ -132,7 +137,7 @@ fn completed(rt: &mut Runtime, ctx: &egui::Context) {
 
 /// Restart to Update or Later. Esc and a click outside are Later: the corner button brings it back.
 fn restart_prompt(rt: &mut Runtime, ctx: &egui::Context, version: &str, response: &mut Response) {
-    let t = Tokens::get(ctx);
+    let t = tokens(ctx);
     let mut later = false;
     let modal = egui::Modal::new(egui::Id::unique("word.update.ready")).frame(card_frame(ctx).inner_margin(24)).show(ctx, |ui| {
         ui.set_width(376.0);

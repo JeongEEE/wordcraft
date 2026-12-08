@@ -84,6 +84,11 @@ pub(crate) struct Runtime {
     restart_requested: bool,
     /// The documents to open again, by document id, the active one last; `None` for one with no file.
     reopen: Vec<(u64, Option<String>)>,
+    /// Tests: a check answers "up to date" without the network ([`WordApp::stub_update_check`]), counted here.
+    #[cfg(test)]
+    stub: bool,
+    #[cfg(test)]
+    pub(crate) stub_calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -119,6 +124,22 @@ impl WordApp {
         );
     }
 
+    /// Word fork: upstream's Nightly channel leaves its updates to ArtCraft Launcher. This fork builds no Nightly, so
+    /// a Nightly window would only turn the updater off.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn use_launcher_updates(&mut self) {
+        self.disable_self_update();
+    }
+
+    /// Answers every update check with "up to date" instead of asking GitHub, so a test's result doesn't depend on
+    /// the network or its rate limit (#7463).
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn stub_update_check(&mut self) {
+        let rt = &mut self.updates_rt;
+        rt.startup = false;
+        rt.stub = true;
+    }
+
     /// Starts the helper of an update that is ready, once Restart to Update has been chosen and
     /// every Save Changes prompt answered, so that it installs once the process has ended. Call it
     /// once the exit is certain, before a path that ends the process without dropping the app. A
@@ -144,7 +165,7 @@ impl WordApp {
 #[cfg(not(target_arch = "wasm32"))]
 fn check_and_download(stop: &Stop, send: &dyn Fn(Message)) -> Result<Option<Prepared>, String> {
     let http = craft_update::Http::new("Word/Update")?;
-    let Some(release) = craft_update::check_for_update(&crate::UPDATE_APP, &http, VERSION)? else { return Ok(None) };
+    let Some(release) = craft_update::check_for_update(&crate::UPDATE_APP, &http, VERSION).map_err(|e| e.to_string())? else { return Ok(None) };
     let target = match Target::current() {
         Ok(target) => target,
         Err(reason) => {
@@ -191,13 +212,22 @@ fn begin(rt: &mut Runtime, ctx: &egui::Context, manual: bool) {
     let stop = rt.stop.clone();
     let (tx, rx) = channel();
     let repaint = ctx.clone();
+    #[cfg(test)]
+    let stub = rt.stub.then(|| rt.stub_calls.clone());
     let spawned = std::thread::Builder::new().name("word-auto-update".into()).spawn(move || {
         let send = |message| {
             let _ = tx.send(message);
             repaint.request_repaint();
         };
-        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check_and_download(&stop, &send)))
-            .unwrap_or_else(|_| Err("Word's update worker stopped unexpectedly.".into()));
+        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            #[cfg(test)]
+            if let Some(calls) = &stub {
+                calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                return Ok(None);
+            }
+            check_and_download(&stop, &send)
+        }))
+        .unwrap_or_else(|_| Err("Word's update worker stopped unexpectedly.".into()));
         send(Message::Done(answer));
     });
     match spawned {

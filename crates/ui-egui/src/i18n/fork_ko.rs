@@ -18,6 +18,7 @@ type Table = &'static [(&'static str, &'static str)];
 const FORK: Table = &[
     // About
     ("About Word", "Word 정보"),
+    ("Quit Word", "Word 종료"),
     ("A personal word processor based on WordCraft by the ArtCraft team.", "ArtCraft 팀의 WordCraft를 바탕으로 만든 개인용 워드 프로세서입니다."),
     ("Word releases and source: github.com/JeongEEE/wordcraft", "Word 릴리스와 소스: github.com/JeongEEE/wordcraft"),
     // Ribbon
