@@ -193,6 +193,21 @@ fn the_ready_prompt_can_be_put_off_without_quitting_or_changing_the_document() {
     assert!(!h.state().updates_rt.restart_requested);
 }
 
+#[test]
+fn another_open_word_is_named_in_the_prompt_until_it_is_opened_again() {
+    let mut a = app();
+    ready(&mut a);
+    a.updates_rt.others_open = true;
+    let mut h = update_harness(a);
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Another Word window is open").is_some());
+    h.get_by_label("Later").click();
+    h.run_steps(3);
+    h.get_by_label("Update ready").click();
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("Another Word window is open").is_none());
+}
+
 /// In Korean the prompt reads from the fork's own table.
 #[test]
 fn the_ready_prompt_is_korean_in_a_korean_interface() {

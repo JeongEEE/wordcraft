@@ -24,6 +24,15 @@ pub const APP: craft_update::App = craft_update::App {
     ..craft_update::App::new("word", "Word", "Writing and document design", manifest::REPOSITORY)
 };
 
+/// Whether another Word process would make the update helper refuse to install. Only Windows
+/// starts one process per opened file.
+pub fn other_word_running() -> bool {
+    #[cfg(windows)]
+    return windows::other_word_running();
+    #[cfg(not(windows))]
+    false
+}
+
 /// Release builds pin this key in source. No environment variable may change an installed
 /// application's trust root. A missing or malformed key fails closed.
 pub fn public_key() -> Result<Vec<u8>, String> {

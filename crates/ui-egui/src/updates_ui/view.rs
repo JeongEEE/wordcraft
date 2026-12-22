@@ -155,11 +155,12 @@ fn restart_prompt(rt: &mut Runtime, ctx: &egui::Context, version: &str, response
             ui.add_space(12.0);
             egui::Frame::NONE.fill(t.checked).corner_radius(8).inner_margin(12).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new(tl!("Documents with unsaved changes are asked about first,\nand the open files open again after the restart."))
-                        .small()
-                        .color(t.text),
-                );
+                let note = if rt.others_open {
+                    tl!("Another Word window is open, so the update can't start.\nSave and close the other windows, then try again.")
+                } else {
+                    tl!("Documents with unsaved changes are asked about first,\nand the open files open again after the restart.")
+                };
+                ui.label(RichText::new(note).small().color(t.text));
             });
             ui.add_space(20.0);
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -239,6 +240,8 @@ pub(super) fn show(rt: &mut Runtime, ctx: &egui::Context, prompt_allowed: bool) 
     completed(rt, ctx);
     install_failed(rt, ctx);
     let mut response = Response::default();
+    // Asked again on the next Restart to Update, however the prompt is reopened.
+    rt.others_open &= rt.visible;
     if !rt.visible || !prompt_allowed {
         if matches!(rt.phase, Phase::Checking | Phase::Downloading { .. } | Phase::Ready(_)) {
             corner(rt, ctx);

@@ -52,6 +52,10 @@ const FORK: Table = &[
         "Documents with unsaved changes are asked about first,\nand the open files open again after the restart.",
         "저장하지 않은 문서는 먼저 확인하고,\n열려 있던 파일은 재시작 후 다시 엽니다.",
     ),
+    (
+        "Another Word window is open, so the update can't start.\nSave and close the other windows, then try again.",
+        "다른 Word 창이 열려 있어 업데이트할 수 없습니다.\n다른 창을 저장하고 모두 닫은 뒤 다시 시도하세요.",
+    ),
     ("Restart to Update", "재시작하여 업데이트"),
     ("Later", "나중에"),
     // Updates: the window and the notices

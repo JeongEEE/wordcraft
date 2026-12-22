@@ -80,6 +80,8 @@ pub(crate) struct Runtime {
     refused: Option<String>,
     /// The restart prompt drew last frame: the document takes no keys ([`WordApp::modal_open`]).
     pub(crate) modal: bool,
+    /// Restart to Update found another Word open: the prompt says to close it.
+    others_open: bool,
     /// Restart to Update was chosen and the quit is under way.
     restart_requested: bool,
     /// The documents to open again, by document id, the active one last; `None` for one with no file.
@@ -388,6 +390,11 @@ pub(crate) fn remember_restart_document(app: &mut WordApp) {
 #[cfg(not(target_arch = "wasm32"))]
 fn request_restart(app: &mut WordApp) {
     if app.updates_rt.ready.is_none() {
+        return;
+    }
+    // Quitting now would end in a refused install and no Word at all. The prompt stays and says why.
+    app.updates_rt.others_open = wordcraft_update::other_word_running();
+    if app.updates_rt.others_open {
         return;
     }
     begin_restart(app);
