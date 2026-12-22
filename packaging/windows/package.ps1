@@ -116,7 +116,7 @@ Copy-Item (Join-Path $Bin 'wordcraft-cli.exe') (Join-Path $Stage 'word-cli.exe')
 # Required notices ship in every MSI, independently of optional craft-fonts.
 $AppNotices = Join-Path $Stage 'app-notices'
 New-Item -ItemType Directory -Force -Path $AppNotices | Out-Null
-Copy-Item -LiteralPath (Join-Path $Root 'NOTICE'), (Join-Path $Root 'ATTRIBUTION.md') -Destination $AppNotices
+Copy-Item -LiteralPath (Join-Path $Root 'NOTICE'), (Join-Path $Root 'ATTRIBUTION.md'), (Join-Path $Root 'LICENSE-MIT'), (Join-Path $Root 'LICENSE-APACHE') -Destination $AppNotices
 
 # ---- font notices for the MSI ------------------------------------------------------------------
 # The portable ZIP already carries these notices; stage the complete files before MSI creation too.
@@ -132,9 +132,9 @@ if ($env:CRAFT_FONTS_DIR) {
 # ---- end font notices for the MSI --------------------------------------------------------------
 
 # ---- MSI ---------------------------------------------------------------------------------------
-# The installer's welcome page shows the license: build its RTF from LICENSE-MIT and LICENSE-APACHE
-# so it never drifts from them. Hard-wrapped lines are rejoined into paragraphs so the text wraps
-# to the dialog's width.
+# The installer's welcome page shows a Korean license summary (license-ko.txt); the binding English
+# texts are installed beside the app (app-notices above). Hard-wrapped lines are rejoined into
+# paragraphs so the text wraps to the dialog's width.
 function ConvertTo-RtfText([string] $Text) {
   $sb = [System.Text.StringBuilder]::new()
   foreach ($ch in $Text.ToCharArray()) {
@@ -146,19 +146,15 @@ function ConvertTo-RtfText([string] $Text) {
   return $sb.ToString()
 }
 $paragraphs = [System.Collections.Generic.List[string]]::new()
-$paragraphs.Add('\b Word\b0')
-$paragraphs.Add((ConvertTo-RtfText 'Word, a personal fork of WordCraft, is dual-licensed under the MIT License or the Apache License, Version 2.0, at your option. Both license texts follow. Bundled fonts and other third-party material keep their own open licenses, listed in NOTICE and ATTRIBUTION.md at https://github.com/JeongEEE/wordcraft.'))
-foreach ($file in 'LICENSE-MIT', 'LICENSE-APACHE') {
-  $title = $true  # each file opens with its license's name: show it bold
-  foreach ($para in ((Get-Content -Raw (Join-Path $Root $file)) -split '\r?\n\s*\r?\n')) {
-    $joined = (($para -split '\r?\n') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join ' '
-    if (-not $joined) { continue }
-    $paragraphs.Add($(if ($title) { "\b $(ConvertTo-RtfText $joined)\b0" } else { ConvertTo-RtfText $joined }))
-    $title = $false
-  }
+$title = $true  # the file opens with its heading: show it bold
+foreach ($para in ((Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'license-ko.txt')) -split '\r?\n\s*\r?\n')) {
+  $joined = (($para -split '\r?\n') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join ' '
+  if (-not $joined) { continue }
+  $paragraphs.Add($(if ($title) { "\b $(ConvertTo-RtfText $joined)\b0" } else { ConvertTo-RtfText $joined }))
+  $title = $false
 }
 $LicenseRtf = Join-Path $Stage 'license.rtf'
-$rtf = '{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss\fcharset0 Tahoma;}}\viewkind4\uc1\pard\sa120\f0\fs16 ' +
+$rtf = '{\rtf1\ansi\ansicpg949\deff0{\fonttbl{\f0\fnil\fcharset129 Malgun Gothic;}}\viewkind4\uc1\pard\sa120\f0\fs16 ' +
   ($paragraphs -join "\par`r`n") + "\par`r`n}`r`n"
 [System.IO.File]::WriteAllText($LicenseRtf, $rtf, [System.Text.Encoding]::ASCII)
 

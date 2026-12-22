@@ -90,6 +90,19 @@ class WindowsInstall(unittest.TestCase):
             if s.attrib["Name"].casefold() == "word":
                 self.assertEqual(s.attrib["Directory"], "StartMenuSuiteFolder", s.attrib["Id"])
 
+    def test_installer_text_is_korean(self):
+        # The license page is the only wizard text WiX's ko-KR strings do not cover.
+        script = (ROOT / "packaging/windows/package.ps1").read_text(encoding="utf-8")
+        self.assertIn("'license-ko.txt'", script)
+        text = (ROOT / "packaging/windows/license-ko.txt").read_text(encoding="utf-8")
+        for para in text.strip().split("\n\n"):
+            self.assertRegex(para, r"[가-힣]", para)
+        # The page only summarises: the binding texts have to be installed with the app.
+        for name in ("LICENSE-MIT", "LICENSE-APACHE"):
+            self.assertRegex(script, rf"Copy-Item[^\n]*'{name}'[^\n]*\$AppNotices")
+        for s in wxs().iter(f"{WIX}Shortcut"):
+            self.assertRegex(s.attrib["Description"], r"[가-힣]")
+
     def test_file_types_are_open_with_candidates_only(self):
         # A value without a name on `Software\Classes\.<ext>` would take over the default app.
         for v in wxs().iter(f"{WIX}RegistryValue"):
