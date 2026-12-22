@@ -318,7 +318,7 @@ impl WordForm for SplitCellsForm {
         }
         self.error = self.check();
         if let Some(e) = &self.error {
-            Notice::new(Tone::Bad, e.clone()).show(ui);
+            Notice::new(Tone::Bad, crate::i18n::message(e)).show(ui);
         }
         self.error.is_none()
     }

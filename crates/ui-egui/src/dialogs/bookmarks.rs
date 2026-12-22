@@ -220,19 +220,26 @@ static ICON_GROUPS: LazyLock<Vec<IconPickerGroup<String>>> = LazyLock::new(|| {
 });
 
 thread_local! {
-    // The groups titled in the interface language they were made for (the library's category names are English).
+    // The groups titled in the interface language they were made for (the library's names are English).
     static TRANSLATED_GROUPS: std::cell::RefCell<Option<(&'static str, std::rc::Rc<Vec<IconPickerGroup<String>>>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
-/// [`ICON_GROUPS`] with each category's name in the interface language, made again when the language changes.
+/// [`ICON_GROUPS`] with the category and icon names in the interface language, made again when the language changes.
 fn translated_groups() -> std::rc::Rc<Vec<IconPickerGroup<String>>> {
     let lang = crate::i18n::current().code();
     TRANSLATED_GROUPS.with_borrow_mut(|cached| match cached {
         Some((made_for, groups)) if *made_for == lang => std::rc::Rc::clone(groups),
         _ => {
+            // The search still finds an icon by its English name.
+            let item = |icon: &IconPickerItem<String>| {
+                let mut shown = icon.clone();
+                shown.label = tl!(icon.label.as_str()).to_string();
+                shown.keywords.push(icon.label.clone());
+                shown
+            };
             let groups: Vec<IconPickerGroup<String>> =
-                ICON_GROUPS.iter().map(|g| IconPickerGroup::new(tl!(g.name.as_str()).to_string(), g.items.clone())).collect();
+                ICON_GROUPS.iter().map(|g| IconPickerGroup::new(tl!(g.name.as_str()).to_string(), g.items.iter().map(item).collect())).collect();
             let groups = std::rc::Rc::new(groups);
             *cached = Some((lang, std::rc::Rc::clone(&groups)));
             groups

@@ -310,7 +310,7 @@ impl WordForm for MarkForm {
         });
         if !self.message.is_empty() {
             let tone = if self.failed { Tone::Bad } else { Tone::Neutral };
-            Notice::new(tone, Label::from(self.message.clone())).layout(NoticeLayout::Inline).show(ui);
+            Notice::new(tone, Label::from(crate::i18n::message(&self.message))).layout(NoticeLayout::Inline).show(ui);
         }
         true
     }

@@ -320,9 +320,13 @@ impl WordApp {
         if fresh_cache || any_changed {
             let apply = |kept: &mut CommandStates| {
                 for (i, enabled, reason) in reg_changes {
-                    let (_, location, label, _, _) = cache.registered[i];
+                    let (id, location, label, _, _) = cache.registered[i];
                     cache.registered[i].4 = Some((enabled, reason));
                     let mut state = CommandState::new().enabled(enabled);
+                    // The framework's edit set has fixed English labels.
+                    if LINKED_EDIT.iter().any(|c| c.id() == id) {
+                        state = state.title(tl!(label));
+                    }
                     if let Some(hint) = cache.hint_for(i, location, label, reason) {
                         state = state.hint(hint);
                     }

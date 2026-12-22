@@ -170,7 +170,7 @@ pub(crate) fn symbol_source(c: char, ink: Color32) -> MathSource {
 fn math_grid(ui: &mut Ui, label: &str, columns: usize, caption: CaptionPlace, tiles: &[(String, String)], sources: &[MathSource]) -> Option<usize> {
     let aspect = sources.first().map(MathSource::thumb_aspect)?;
     let thumbs = math_thumbnails(ui.ctx());
-    pick_tile(ui, label, columns, caption, None, tiles.len(), |at| match (tiles.get(at), sources.get(at)) {
+    pick_tile(ui, tl!(label), columns, caption, None, tiles.len(), |at| match (tiles.get(at), sources.get(at)) {
         (Some((name, key)), Some(source)) => Tile::new(name.clone()).picture(aspect, math_picture(name.clone(), math_key(key), &thumbs, source)),
         _ => Tile::new(String::new()),
     })

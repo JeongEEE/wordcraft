@@ -76,7 +76,7 @@ impl StackDialog for PasswordPrompt {
         };
         let mut dialog = PasswordDialog::new(purpose);
         if let Some(error) = &self.error {
-            dialog = dialog.error(Label::from(error.clone()));
+            dialog = dialog.error(Label::from(crate::i18n::message(error)));
         }
         let out = dialog.show(ui);
         match (out.answer, out.closed) {

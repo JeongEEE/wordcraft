@@ -248,7 +248,7 @@ fn settle_columns(app: &mut WordApp, _ctx: &egui::Context, id: DialogId) -> Sett
                     m.entry("space").or_insert(json!(section.space));
                 }
             }
-            app.run("layout.columns", params).map(|_| ()).map_err(|e| Label::from(e.to_string()))
+            app.run("layout.columns", params).map(|_| ()).map_err(|e| Label::from(crate::i18n::message(&e.to_string())))
         }
     };
     if let Some(k) = app.dialog_host.get_mut_by_id::<Keyed<TextColumnsDialog>>(id) {

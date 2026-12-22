@@ -12,7 +12,7 @@ pub(crate) fn command_hint(group: &str, description: &str, reason: Option<&str>)
         lines.push(tl!(description).to_string());
     }
     if let Some(reason) = reason {
-        lines.push(if reason.is_empty() { tl!("Not available right now").to_string() } else { capitalised(tl!(reason)) });
+        lines.push(if reason.is_empty() { tl!("Not available right now").to_string() } else { capitalised(&crate::i18n::message(reason)) });
     }
     if lines.is_empty() { None } else { Some(lines.join("\n")) }
 }

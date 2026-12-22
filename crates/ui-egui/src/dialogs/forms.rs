@@ -288,7 +288,10 @@ impl WordForm for CustomPropertiesForm {
         }
         if !self.message.is_empty() {
             // A refusal is announced to a screen reader as it appears (an Alert node).
-            Notice::new(Tone::Bad, Label::from(self.message.clone())).layout(NoticeLayout::Inline).announce(Politeness::Assertive).show(ui);
+            Notice::new(Tone::Bad, Label::from(crate::i18n::message(&self.message)))
+                .layout(NoticeLayout::Inline)
+                .announce(Politeness::Assertive)
+                .show(ui);
         }
         note(ui, tl!("Text properties only: Word's number, date and yes-no types aren't offered.").to_string());
         true

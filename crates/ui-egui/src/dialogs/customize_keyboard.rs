@@ -101,6 +101,21 @@ fn areas() -> Vec<Area> {
     areas
 }
 
+/// `board` with every label in the interface language: the framework's own commands (Undo, Zoom In) carry English ones.
+fn translated(board: &Keymap) -> Keymap {
+    let defs = board.catalog().iter().cloned().map(|mut def| {
+        def.label = tl!(def.label.as_str()).to_string();
+        def
+    });
+    let mut keymap = Keymap::new(defs.collect(), board.scopes().clone(), board.platform())
+        .with_typing_rule(board.typing_rule())
+        .with_delete_keys(board.delete_keys())
+        .with_reserved(craft::keymap::reserved::system(board.platform()))
+        .with_overrides(board.overrides().clone());
+    keymap.set_holds(board.holds());
+    keymap
+}
+
 /// The framework dialog's options: the command-list layout, sorted by label, with the assign rule above.
 fn options() -> Options {
     Options::default().with(|o| {
@@ -131,7 +146,7 @@ impl StackDialog for CustomizeKeyboardDialog {
     fn show(&mut self, ui: &mut Ui, _stack: &DialogStack) -> Option<DialogResult<Option<Overrides>>> {
         if self.keymap.is_none() {
             // PLAN: assumed `craft::ui::runtime::commands::keymap(&Context) -> Option<Arc<Keymap>>` (chrome-w6, ch.C22)
-            self.keymap = craft::ui::runtime::commands::keymap(ui.ctx()).map(|board| (*board).clone());
+            self.keymap = craft::ui::runtime::commands::keymap(ui.ctx()).map(|board| translated(&board));
         }
         let Some(keymap) = self.keymap.as_mut() else {
             // Without the command board there is no catalog to list.

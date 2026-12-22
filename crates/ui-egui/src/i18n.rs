@@ -32,6 +32,7 @@
 //! - [`get`]: one context's translation only, never the plain row (`spacing`'s "Open").
 //! - [`location`]: a ribbon location such as `Home › Font`, segment by segment.
 //! - [`fmt`]: fill `{name}` placeholders after a lookup; translators may reorder them.
+//! - [`message`]: a finished English message (an engine error, a disabled reason), just before it is drawn.
 //! - [`fmt_plain`]: [`fmt`] without bidi isolate marks, for text that goes into the document.
 
 use std::cell::Cell;
@@ -39,7 +40,7 @@ use std::sync::{LazyLock, OnceLock};
 
 use craft::i18n::I18n;
 
-pub use craft::i18n::{fmt, fmt_plain};
+pub use craft::i18n::fmt_plain;
 
 include!(concat!(env!("OUT_DIR"), "/craft_i18n.rs"));
 
@@ -438,11 +439,102 @@ pub fn tr(lang: Lang, s: &str) -> &str {
     lang.i18n().t(lang.lang, s)
 }
 
+/// Fills `{name}` placeholders like the framework's `fmt`. Word fork: an `error` or `reason` value is a message the
+/// engine wrote in English, so it is put through [`message`] first.
+pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
+    let args: Vec<(&str, String)> =
+        args.iter().map(|&(name, value)| (name, if NESTED.contains(&name) { message(value) } else { value.to_owned() })).collect();
+    let args: Vec<(&str, &str)> = args.iter().map(|(name, value)| (*name, value.as_str())).collect();
+    craft::i18n::fmt(template, &args)
+}
+
+/// Placeholders whose value is itself a message, translated along with the message around it.
+const NESTED: [&str; 6] = ["error", "reason", "cause", "why", "failed", "warning"];
+
+/// A finished English message (an engine error, why a command is off) in the current language, for display only. Its
+/// exact text is looked up first; in Korean it is then matched against the templates it may have been built from
+/// (`ko_messages`), and the one that says the most wins. Anything else, such as text already translated, stays.
+pub fn message(text: &str) -> String {
+    message_in(current(), text)
+}
+
+fn message_in(lang: Lang, text: &str) -> String {
+    let translated = tr(lang, text);
+    if lang.code() != "ko" || translated != text {
+        return translated.to_owned();
+    }
+    // Why a command is off comes with its id, which says nothing to a reader: `not available: table.split: not in a table`.
+    if let Some((id, why)) = text.strip_prefix("not available: ").and_then(|reason| reason.split_once(": "))
+        && id.contains('.')
+        && !id.contains(' ')
+        && message_in(lang, why) != why
+    {
+        return message_in(lang, &format!("not available: {why}"));
+    }
+    let best = ko_messages::TEMPLATES
+        .iter()
+        // A template opens with a value or with the text's own first letter; the rest needn't be taken apart.
+        .filter(|(english, _)| english.starts_with('{') || english.as_bytes().first() == text.as_bytes().first())
+        .filter_map(|(english, korean)| {
+            let values = unfill(english, text)?;
+            let placeholders: usize = values.iter().map(|(name, _)| name.len() + "{}".len()).sum();
+            Some((english.len() - placeholders, values, *korean))
+        })
+        .max_by_key(|(fixed_text, ..)| *fixed_text);
+    let Some((_, values, korean)) = best else {
+        // `{path}: {error}`: what follows the label is a message of its own.
+        return match text.split_once(": ") {
+            Some((label, rest)) => format!("{label}: {}", message_in(lang, rest)),
+            None => text.to_owned(),
+        };
+    };
+    let values: Vec<(&str, String)> =
+        values.into_iter().map(|(name, value)| (name, if NESTED.contains(&name) { message_in(lang, value) } else { value.to_owned() })).collect();
+    let values: Vec<(&str, &str)> = values.iter().map(|(name, value)| (*name, value.as_str())).collect();
+    fmt_plain(korean, &values)
+}
+
+/// The values that fill `template` to give `text`, or `None` when `text` has another shape. A `{name}` of lowercase
+/// letters and `_` is a placeholder; any other `{` is text. Each placeholder takes the text up to the first copy of the
+/// literal after it, the last one the rest.
+fn unfill<'a>(template: &'a str, text: &'a str) -> Option<Vec<(&'a str, &'a str)>> {
+    // The literal before the first placeholder, then each placeholder's name with the literal after it.
+    let mut start = template;
+    let mut parts: Vec<(&str, &str)> = Vec::new();
+    let mut from = 0;
+    while let Some(open) = template[from..].find('{').map(|i| from + i) {
+        let name = template[open + 1..].split('}').next().unwrap_or("");
+        let close = open + 1 + name.len();
+        if close < template.len() && !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+            let before = if let Some((_, literal)) = parts.last_mut() { literal } else { &mut start };
+            *before = &before[..before.len() - (template.len() - open)];
+            parts.push((name, &template[close + 1..]));
+            from = close + 1;
+        } else {
+            from = open + 1;
+        }
+    }
+    let mut rest = text.strip_prefix(start)?;
+    let mut values = Vec::with_capacity(parts.len());
+    for (i, (name, literal)) in parts.iter().enumerate() {
+        let len = if i + 1 == parts.len() { rest.strip_suffix(literal)?.len() } else { rest.find(literal)? };
+        values.push((*name, &rest[..len]));
+        rest = &rest[len + literal.len()..];
+    }
+    rest.is_empty().then_some(values)
+}
+
 /// A style's name as the interface shows it: built-in styles (`Normal`, `Heading 2`, `TOC 3`) in
 /// the current language, styles the author made exactly as named. Display only: the document,
 /// commands and saved files keep the English name.
 pub fn style_name(style: &wordcraft_doc::Style) -> String {
     if style.builtin { builtin_style_name(&style.name) } else { style.name.clone() }
+}
+
+/// [`style_name`] for a style an engine command listed as JSON (`name`, `builtIn`).
+pub fn listed_style_name(style: &serde_json::Value) -> String {
+    let name = style.get("name").and_then(serde_json::Value::as_str).unwrap_or_default();
+    if style.get("builtIn").and_then(serde_json::Value::as_bool).unwrap_or(false) { builtin_style_name(name) } else { name.to_string() }
 }
 
 /// A built-in style's English name in the current language; numbered families go through one
@@ -529,6 +621,7 @@ pub(crate) fn catalogs_embedded() -> bool {
 }
 
 mod fork_ko;
+mod ko_messages;
 
 #[cfg(test)]
 mod audit;

@@ -65,7 +65,7 @@ impl WordForm for PasteSpecialForm {
 
     fn body(&mut self, ui: &mut Ui, _cx: &mut FormCx<'_, '_>, _asks: &mut Vec<Asks>) -> bool {
         if self.formats.is_empty() {
-            Notice::new(craft::theme::variant::Tone::Neutral, Label::from(self.nothing_text())).show(ui);
+            Notice::new(craft::theme::variant::Tone::Neutral, Label::from(crate::i18n::message(&self.nothing_text()))).show(ui);
             return true;
         }
         let formats = self.formats.clone();

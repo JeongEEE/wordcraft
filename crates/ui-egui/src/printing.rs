@@ -181,7 +181,7 @@ pub fn feedback(message: &Feedback, translate: impl Fn(&str) -> String) -> Strin
             translate(SPOOLED).replace("{count}", &count.to_string())
         }
         Feedback::Submitted(receipt) => translate("Print job submitted: {receipt}").replace("{receipt}", receipt),
-        Feedback::Failed(error) => translate("Print failed: {error}").replace("{error}", error),
+        Feedback::Failed(error) => translate("Print failed: {error}").replace("{error}", &crate::i18n::message(error)),
         Feedback::WorkerStopped => translate("Print failed: the printing worker stopped."),
         _ => String::new(),
     }

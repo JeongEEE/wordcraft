@@ -160,7 +160,7 @@ impl ManageStylesDialog {
                 Some("table") => "#",
                 _ => "¶",
             };
-            let row = ListRow::new(label(text_of(st, "name"))).lead_text(label(glyph), label("¶a"));
+            let row = ListRow::new(label(crate::i18n::listed_style_name(st))).lead_text(label(glyph), label("¶a"));
             if flag(st, "hidden", false) { row.cell_muted(NAME) } else { row }
         });
         for event in out.events {
@@ -189,7 +189,7 @@ impl ManageStylesDialog {
             let make = move || image.clone();
             Picture::new(label(tl!("Preview")), self.made, &make).revision(key.styles).extent(PictureSize::DevicePixels).show(ui);
         }
-        Text::new(label(describe(&cur))).shade(Shade::Muted).show(ui);
+        Text::new(label(describe(&cur, &self.styles))).shade(Shade::Muted).show(ui);
         let style = self.selected.clone();
         if ty != "table" {
             let gallery = flag(&cur, "inGallery", false);
@@ -308,8 +308,8 @@ fn refresh_preview(app: &mut WordApp, ctx: &Context, id: DialogId) {
     }
 }
 
-/// A style's description: its type, the formatting it sets and what it is based on.
-fn describe(st: &Value) -> String {
+/// A style's description: its type, the formatting it sets and which of `styles` it is based on.
+fn describe(st: &Value, styles: &[Value]) -> String {
     let f = st.get("format").cloned().unwrap_or_default();
     let fs = |k: &str| f.get(k).and_then(Value::as_str);
     let fnum = |k: &str| f.get(k).and_then(Value::as_f64);
@@ -348,7 +348,9 @@ fn describe(st: &Value) -> String {
         parts.push(crate::i18n::fmt(tl!("Space after: {pt} pt"), &[("pt", &pt(x))]));
     }
     if let Some(b) = st.get("basedOn").and_then(Value::as_str) {
-        parts.push(crate::i18n::fmt(tl!("Based on: {style}"), &[("style", b)]));
+        let base = styles.iter().find(|s| s.get("name").and_then(Value::as_str) == Some(b));
+        let base = base.map_or_else(|| b.to_string(), crate::i18n::listed_style_name);
+        parts.push(crate::i18n::fmt(tl!("Based on: {style}"), &[("style", &base)]));
     }
     parts.join(", ")
 }

@@ -107,7 +107,7 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&st
                 AboutLink::new("getartcraft.com/apps/wordcraft".to_string(), "https://getartcraft.com/apps/wordcraft"),
                 AboutLink::new("Source code: github.com/storytold/wordcraft".to_string(), "https://github.com/storytold/wordcraft"),
                 // Opens only after a click; nothing is collected or sent automatically.
-                AboutLink::new("Report a problem".to_string(), "https://github.com/storytold/wordcraft/issues"),
+                AboutLink::new(tl!("Report a problem").to_string(), "https://github.com/storytold/wordcraft/issues"),
             ])
             .built_with("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
     }

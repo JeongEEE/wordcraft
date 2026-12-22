@@ -517,3 +517,37 @@ fn the_framework_quit_question_is_in_the_korean_catalog() {
     assert_eq!(tr(ko, question), "종료하기 전에 “{name}”의 변경 사항을 저장하시겠습니까?");
     assert!(catalogs().check_all().iter().all(|p| !p.starts_with("ko/")), "the added rows parse and define nothing twice");
 }
+
+/// Engine messages stay English until they are drawn, so Korean finds the template a finished message was built from.
+#[test]
+fn korean_words_a_finished_engine_message() {
+    let ko = fixture_lang("ko", "");
+    // A value stays as it is; a value that is itself a message is translated too.
+    assert_eq!(message_in(ko, "no bookmark {a}"), "책갈피 {a}이(가) 없습니다");
+    let nested = message_in(ko, "not available: the document is protected: stop protection first");
+    assert_eq!(nested, "사용할 수 없습니다: 문서가 보호되어 있습니다. 먼저 보호를 중지하세요");
+    // The id of the command that is off is left out; the name of the file that failed stays.
+    assert_eq!(message_in(ko, "not available: table.split: not in a table"), message_in(ko, "not available: not in a table"));
+    let failed = message_in(ko, "/a/b.docx: Permission denied (os error 13)");
+    assert_eq!(failed, "/a/b.docx: 권한이 없습니다");
+    // A script's parameter hint is left out.
+    assert!(!message_in(ko, "the document is protected: stop protection first (\"stop\": true)").contains("stop"));
+    // A literal brace is text, not a placeholder.
+    assert_ne!(message_in(ko, "a { needs a closing }"), "a { needs a closing }");
+    for text in ["", "저장했습니다", "something nobody translated"] {
+        assert_eq!(message_in(ko, text), text);
+    }
+    assert_eq!(message_in(Lang::EN, "nothing to repeat"), "nothing to repeat");
+}
+
+#[test]
+fn korean_message_templates_only_use_their_own_placeholders() {
+    let names = |s: &'static str| -> std::collections::BTreeSet<&str> {
+        s.split('{').skip(1).filter_map(|rest| rest.split_once('}')).map(|(name, _)| name).filter(|name| !name.contains(' ')).collect()
+    };
+    let mut seen = std::collections::HashSet::new();
+    for (english, korean) in ko_messages::TEMPLATES {
+        assert!(seen.insert(*english), "duplicate template {english:?}");
+        assert!(names(korean).is_subset(&names(english)), "{english:?} has no value for a placeholder of {korean:?}");
+    }
+}

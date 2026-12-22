@@ -195,12 +195,12 @@ fn update_window(rt: &mut Runtime, ctx: &egui::Context, response: &mut Response)
                     }
                     Phase::Manual { version, reason } => {
                         ui.label(fmt(tl!("Word {version} is available."), &[("version", version)]));
-                        ui.label(reason);
+                        ui.label(crate::i18n::message(reason));
                         response.releases = ui.button(tl!("Get the installer from the releases page")).clicked();
                     }
                     Phase::Failed(reason) => {
                         ui.label(tl!("Couldn't prepare the update."));
-                        ui.label(reason);
+                        ui.label(crate::i18n::message(reason));
                         rt.manual |= ui.button(tl!("Try Again")).clicked();
                         response.releases = ui.button(tl!("Download from the releases page")).clicked();
                     }

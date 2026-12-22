@@ -548,7 +548,7 @@ fn form_settle<F: WordForm>(app: &mut WordApp, ctx: &Context, id: DialogId) -> S
         let answer = match refusal {
             Some(reason) => Err(reason),
             None => match &ran {
-                Some(Err(error)) => Err(Label::from(error.clone())),
+                Some(Err(error)) => Err(Label::from(crate::i18n::message(error))),
                 _ => Ok(()),
             },
         };

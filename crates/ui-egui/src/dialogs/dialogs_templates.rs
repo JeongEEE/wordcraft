@@ -163,8 +163,8 @@ pub(crate) struct OrganizerDialog {
     id: DialogId,
     /// The other file (empty: none open).
     file: String,
-    /// Its styles: (name, type).
-    other: Vec<(String, String)>,
+    /// Its styles, as `styles.organizer` lists them.
+    other: Vec<Value>,
     /// This document's styles, refreshed by `prepare`.
     mine: Vec<Value>,
     /// Selected style id in this document.
@@ -213,14 +213,13 @@ impl OrganizerDialog {
         }
     }
 
-    /// The styles of the file at `path`: (name, type).
-    fn read_other(app: &mut WordApp, path: &str) -> Result<Vec<(String, String)>, String> {
+    /// The styles of the file at `path`, as `styles.organizer` lists them.
+    fn read_other(app: &mut WordApp, path: &str) -> Result<Vec<Value>, String> {
         let v = app.session.run("styles.organizer", &json!({"path": path})).map_err(|e| e.to_string())?;
-        let list = v.get("file").and_then(|f| f.get("styles")).and_then(Value::as_array).cloned().unwrap_or_default();
-        Ok(list.iter().map(|x| (text_of(x, "name"), text_of(x, "type"))).collect())
+        Ok(v.get("file").and_then(|f| f.get("styles")).and_then(Value::as_array).cloned().unwrap_or_default())
     }
 
-    fn apply_loaded(&mut self, path: &str, loaded: Result<Vec<(String, String)>, String>) {
+    fn apply_loaded(&mut self, path: &str, loaded: Result<Vec<Value>, String>) {
         match loaded {
             Ok(other) => {
                 self.other = other;
@@ -269,7 +268,7 @@ impl OrganizerDialog {
                     .max_rows(LIST_ROWS)
                     .show_items(ui, &source, &mut |_, icx| {
                         let Some(st) = mine.get(icx.at) else { return ListRow::spacer() };
-                        ListRow::new(label(text_of(st, "name"))).lead_text(label(glyph(&text_of(st, "type"))), label("¶"))
+                        ListRow::new(label(crate::i18n::listed_style_name(st))).lead_text(label(glyph(&text_of(st, "type"))), label("¶"))
                     });
                 for event in out.events {
                     match event {
@@ -306,7 +305,7 @@ impl OrganizerDialog {
                 Text::new(heading).show(ui);
                 let mut selection = Selection::single(self.right.clone());
                 let other = &self.other;
-                let source = keyed(other, |(n, _)| n.clone());
+                let source = keyed(other, |st| text_of(st, "name"));
                 let out = List::new(label(tl!("Template")))
                     .surface(SurfaceKind::Frame)
                     .select(SelectMode::Single)
@@ -315,8 +314,8 @@ impl OrganizerDialog {
                     .min_rows(OTHER_ROWS)
                     .max_rows(OTHER_ROWS)
                     .show_items(ui, &source, &mut |_, icx| {
-                        let Some((n, ty)) = other.get(icx.at) else { return ListRow::spacer() };
-                        ListRow::new(label(n)).lead_text(label(glyph(ty)), label("¶"))
+                        let Some(st) = other.get(icx.at) else { return ListRow::spacer() };
+                        ListRow::new(label(crate::i18n::listed_style_name(st))).lead_text(label(glyph(&text_of(st, "type"))), label("¶"))
                     });
                 for event in out.events {
                     if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
@@ -337,7 +336,7 @@ impl OrganizerDialog {
             });
         });
         if !self.message.is_empty() {
-            Notice::new(craft::theme::variant::Tone::Bad, label(&self.message)).show(ui);
+            Notice::new(craft::theme::variant::Tone::Bad, label(crate::i18n::message(&self.message))).show(ui);
         }
     }
 }
@@ -459,7 +458,7 @@ mod tests {
         let id = open_organizer(&mut a, &p, None);
         {
             let org = a.dialog_host.get_mut_by_id::<OrganizerDialog>(id).unwrap();
-            assert!(org.other.iter().any(|(n, _)| n == "Memo"), "{:?}", org.other);
+            assert!(org.other.iter().any(|st| text_of(st, "name") == "Memo"), "{:?}", org.other);
             org.right = "Memo".into();
             org.requests.push(Request::Copy);
         }

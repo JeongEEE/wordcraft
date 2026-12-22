@@ -1199,6 +1199,8 @@ mod smoke {
             ctx.enable_accesskit();
             let (files, panels) = FileService::new(Wake::new(|| {}));
             let (settings, _) = prefs::open(false, &mut Store::in_memory());
+            // The tests find controls by their English names, whatever the machine's language is.
+            settings.lock().update(|p| p.language = "en".into());
             let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&settings.lock().get().language);
             let host = Arc::new(
                 Host::builder(wordcraft_ui_egui::APP)

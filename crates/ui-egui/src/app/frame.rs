@@ -42,7 +42,8 @@ impl WordApp {
     /// The message the status bar shows now, until its time is up.
     pub(crate) fn status_message(&self) -> Option<StatusMessage> {
         let s = self.status.as_ref().filter(|s| monotonic_ms() < s.until)?;
-        Some(StatusMessage::new(s.text.clone()).tone(s.tone))
+        // Word fork: messages are stored as the engine words them (the control channel reads them) and translated here.
+        Some(StatusMessage::new(crate::i18n::message(&s.text)).tone(s.tone))
     }
 
     /// Document title for the title bar (and the suggested file name). An untitled document is

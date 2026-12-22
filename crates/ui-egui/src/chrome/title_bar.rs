@@ -182,6 +182,12 @@ fn quick_access(app: &mut WordApp, ui: &mut Ui) -> Option<egui::Rect> {
             // Tool glyphs: the old toolbar drew its icons at the standard icon side, not a small glyph.
             let mut button =
                 IconButton::command(crate::icons::for_command(id), CommandRef::new(id.as_str())).glyphs(GlyphRole::Tool).enabled(enabled);
+            // Undo and Redo are the framework's, and under a dialog with its own undo they lose the board's title.
+            match id.as_str() {
+                "edit.undo" => button = button.label(tl!("Undo").to_string()),
+                "edit.redo" => button = button.label(tl!("Redo").to_string()),
+                _ => {}
+            }
             if id == "edit.undo" {
                 button = button.tooltip(TooltipSpec::new(crate::i18n::prefixed("Undo", app.session.undo_label().unwrap_or(""))));
             }

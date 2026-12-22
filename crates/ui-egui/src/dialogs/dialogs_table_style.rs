@@ -840,7 +840,11 @@ pub(crate) fn open(app: &mut WordApp, name: &str, params: &Value, parent: Option
         .styles
         .iter()
         .filter(|s| s.kind == wordcraft_doc::StyleKind::Table && Some(&s.id) != id.as_ref())
-        .map(|s| Base { id: s.id.clone(), name: s.name.clone(), regions: table_regions(app, &s.id) })
+        .map(|s| {
+            let builtin = s.builtin || wordcraft_engine::cmd::table_style::is_builtin_table_style(s);
+            let name = if builtin { crate::i18n::builtin_style_name(&s.name) } else { s.name.clone() };
+            Base { id: s.id.clone(), name, regions: table_regions(app, &s.id) }
+        })
         .collect();
     let look = app
         .session
